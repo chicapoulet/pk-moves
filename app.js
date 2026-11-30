@@ -309,6 +309,16 @@ window.addEventListener('hashchange', () => { window.scrollTo(0, 0); me?.usernam
 const HIDE_INSTALL = 'pk-install-hide';
 window.addEventListener('appinstalled', () => localStorage.setItem(HIDE_INSTALL, '1'));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+
+// l'app reste ouverte des jours sur le téléphone : au retour dans l'app, si une nouvelle version est en ligne, on recharge
+const onlineVersion = () => fetch('app.js', { method: 'HEAD', cache: 'no-cache' })
+  .then(r => (r.headers.get('etag') || r.headers.get('last-modified') || '').replace('W/', '') || null).catch(() => null);
+const loadedVersion = onlineVersion();
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) return;
+  const [was, now] = await Promise.all([loadedVersion, onlineVersion()]);
+  if (was && now && now !== was && !sheet.open) location.reload(); // fenêtre ouverte (formulaire, envoi de vidéo) : on attend
+});
 const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 

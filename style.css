@@ -341,3 +341,7 @@ dialog.pop[open] {
   25% { transform: translate(calc(var(--x) * .5), -80px) rotate(calc(var(--r) * .3)); opacity: 1; }
   100% { transform: translate(var(--x), 260px) rotate(var(--r)); opacity: 0; }
 }
+
+/* barre de stockage de l'admin (dans ses notifs) : rouge à partir de 80 % */
+.storage { display: grid; gap: 4px; }
+.storage.full .bar span { background: var(--ko); }

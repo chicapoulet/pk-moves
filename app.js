@@ -1205,7 +1205,8 @@ async function openNotifs() {
   const body = h('div', {}, h('p', { class: 'muted' }, 'Chargement…'));
   openSheet('Notifications', body);
   try {
-    const { reviews, proposals, noVideo, invalid } = await fetchNotifs();
+    const [{ reviews, proposals, noVideo, invalid }, usage] = await Promise.all([fetchNotifs(),
+      me.is_admin && q(sb.rpc('storage_usage')).catch(() => null)]); // pas de barre si ça rate : les notifs passent avant
     const seen = localStorage.getItem(seenKey()) || '';
     if (reviews[0]) localStorage.setItem(seenKey(), reviews[0].created_at); // heure serveur, pas l'horloge du tél
     const verb = { ok: 'a validé', ko: "n'a pas validé", comment: 'a commenté' };
@@ -1219,11 +1220,22 @@ async function openNotifs() {
       ...reviews.map(r => item(r.kind, `${r.reviewer_name} ${verb[r.kind]} ton ${r.move_name}`,
         (r.body ? `« ${r.body} » · ` : '') + ago(r.created_at), () => openValidationById(r.validation_id), r.created_at > seen)),
     ];
-    body.replaceChildren(items.length ? h('ul', { class: 'list' }, items) : empty('Rien de neuf pour toi.'));
+    body.replaceChildren(h('div', { class: 'stack' }, usage && storageBar(usage), items.length ? h('ul', { class: 'list' }, items) : empty('Rien de neuf pour toi.')));
     refreshBadge();
   } catch (e) {
     body.replaceChildren(errorState(e, openNotifs));
   }
+}
+
+// admin : remplissage du stockage gratuit Supabase (1 Go de fichiers) ; le téléchargement (5 Go/mois) ne se voit que dans le dashboard
+const STORAGE_MAX = 1e9;
+function storageBar({ bytes, videos, video_bytes }) {
+  const p = Math.min(100, bytes / STORAGE_MAX * 100), avg = videos && video_bytes / videos;
+  const left = avg ? Math.max(0, Math.floor((STORAGE_MAX - bytes) / avg)) : null;
+  const fr = (n, d = 0) => n.toLocaleString('fr-FR', { maximumFractionDigits: d });
+  return h('div', { class: 'card storage' + (p >= 80 ? ' full' : '') },
+    h('strong', {}, `💾 Stockage : ${fr(bytes / 1e6)} Mo sur 1 Go (${fr(p, p < 10 ? 1 : 0)} %)`), bar(p),
+    h('small', { class: 'muted' }, `${fr(videos)} vidéos${left != null ? ` · place pour ≈ ${fr(left)} de plus` : ''}`));
 }
 
 // l'admin voit tout d'un move proposé (points, vidéo démo) avant d'accepter ou refuser
